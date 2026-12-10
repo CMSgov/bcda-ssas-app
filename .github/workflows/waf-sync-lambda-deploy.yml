@@ -77,7 +77,7 @@ jobs:
         with:
           go-version-file: 'go.mod'
       - name: Install Datadog Orchestrion APM
-        run: go install github.com/DataDog/orchestrion@e487e3a9d7f1e32fccd6f34b291d39e9183b0200 # v1.14.0
+        run: go install github.com/DataDog/orchestrion@e4096f5bd7fbab7cc7b73095087584e6fa959585 # v1.15.0
       - name: Build WAF Sync Lambda zip file
         env:
           CGO_ENABLED: 0

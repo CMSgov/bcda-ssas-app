@@ -1,5 +1,5 @@
 ### OpenAPI docs
-FROM arm64v8/golang:1.27.3-alpine3.24 AS documentation
+FROM arm64v8/golang:1.27.5-alpine3.25 AS documentation
 
 RUN apk add --no-cache \
     binutils-gold \
@@ -22,7 +22,7 @@ RUN swagger generate spec -i ../../swaggerui/tags.yml -o ../../swaggerui/swagger
 
 
 ### Builder/compilation
-FROM arm64v8/golang:1.27.3-alpine3.24 AS builder
+FROM arm64v8/golang:1.27.5-alpine3.25 AS builder
 
 ARG RELEASE_VERSION=main
 
@@ -34,15 +34,15 @@ COPY . .
 WORKDIR /go/src/github.com/CMSgov/bcda-ssas-app/ssas
 COPY --from=documentation /go/src/github.com/CMSgov/bcda-ssas-app/ssas/swaggerui ./swaggerui
 
-# orchestrion v1.14.0
-RUN go install github.com/DataDog/orchestrion@e487e3a9d7f1e32fccd6f34b291d39e9183b0200
+# orchestrion v1.15.0
+RUN go install github.com/DataDog/orchestrion@e4096f5bd7fbab7cc7b73095087584e6fa959585
 
 RUN orchestrion go build -ldflags "-X github.com/CMSgov/bcda-ssas-app/ssas/constants.Version=$RELEASE_VERSION" \
         -o ssas ./service/main
 
 
 ### Final image
-FROM arm64v8/golang:1.27.3-alpine3.24
+FROM arm64v8/golang:1.27.5-alpine3.25
 
 RUN addgroup -S ssas-group && adduser -S ssas-user -G ssas-group && \
     apk update upgrade --no-cache && \
