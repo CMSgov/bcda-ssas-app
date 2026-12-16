@@ -67,7 +67,7 @@ type GroupData struct {
 }
 
 type XData struct {
-	IDList []string `json:"cms_ids"`
+	CMSIDs []string `json:"cms_ids"`
 }
 
 func parseCMSID(xData string) (string, error) {
@@ -75,10 +75,10 @@ func parseCMSID(xData string) (string, error) {
 	if err := json.Unmarshal([]byte(xData), &parsed); err != nil {
 		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; unable to parse xdata", xData)
 	}
-	if len(parsed.IDList) != 1 {
+	if len(parsed.CMSIDs) != 1 {
 		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; number of CMS_IDs not equal to 1", xData)
 	}
-	return parsed.IDList[0], nil
+	return parsed.CMSIDs[0], nil
 }
 
 // Value implements the driver.Value interface for GroupData.
