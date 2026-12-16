@@ -339,6 +339,8 @@ func (s *GroupsTestSuite) TestUpdateGroupSGAMismatchedCMSID() {
 	_, err = s.r.UpdateGroup(context.WithValue(context.Background(), constants.CtxSGAKey, "4i"), fmt.Sprint(orig.ID), gd)
 
 	assert.Contains(s.T(), err.Error(), "error authorizing requesting system")
+	err = CleanDatabase(orig)
+	assert.Nil(s.T(), err)
 }
 
 func (s *GroupsTestSuite) TestDeleteGroup() {
