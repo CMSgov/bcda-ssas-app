@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"time"
@@ -63,6 +64,21 @@ type GroupData struct {
 	Scopes    []string   `json:"scopes,omitempty"`
 	Systems   []System   `gorm:"-" json:"systems,omitempty"`
 	Resources []Resource `json:"resources,omitempty"`
+}
+
+type XData struct {
+	IDList []string `json:"cms_ids"`
+}
+
+func parseCMSID(xData string) (string, error) {
+	var parsed XData
+	if err := json.Unmarshal([]byte(xData), &parsed); err != nil {
+		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; unable to parse xdata", xData)
+	}
+	if len(parsed.IDList) != 1 {
+		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; number of CMS_IDs not equal to 1", xData)
+	}
+	return parsed.IDList[0], nil
 }
 
 // Value implements the driver.Value interface for GroupData.
@@ -124,6 +140,47 @@ func NewGroupRepository(db *gorm.DB) *GormGroupRepository {
 	return &GormGroupRepository{db: db}
 }
 
+var PATTERNS_4I = []string{
+	"^C\\d{4}$",    // Kidney Care Choices (KCC) Model - Comprehensive Kidney Care Contracting
+	"^K\\d{4}$",    // Kidney Care Choices (KCC) Model - Kidney Care First
+	"^D\\d{4}$",    // ACO REACH Model, formerly Global and Professional Direct Contracting Model (GPDC) Model
+	"^IOTA\\d{3}$", // Increasing Organ Transplant Access (IOTA) Model
+	"^L\\d{4}$",    // Long Term Enhanced ACO Design (LEAD) Model
+}
+var PATTERNS_ACOMS = []string{
+	"^A\\d{4}$", // Medicare Shared Savings Program
+}
+var PATTERNS_IHP = []string{
+	"^DA\\d{4}$",                   // CMS Data Aggregation Contract
+	"^GUIDE-\\d{4}$",               // GUIDE (Guiding an Improved Dementia Experience) Model
+	"^ACCES\\d{5}$",                // ACCESS (Advancing Chronic Care with Effective, Scalable Solutions) Model
+	"^(H[A-Z]{2}[SHPG]|MD)\\d{4}$", // States Achieving Healthcare Efficiency through Accountable Design (AHEAD) Model
+}
+
+func patternsForSGA(sgaKey string) []string {
+	switch sgaKey {
+	case "4i":
+		return PATTERNS_4I
+	case "aco-ms":
+		return PATTERNS_ACOMS
+	case "ihp":
+		return PATTERNS_IHP
+	default:
+		return []string{}
+	}
+}
+
+func validCMSIDForSGA(sgaKey string, cmsID string) bool {
+	sgaPatterns := patternsForSGA(sgaKey)
+	for _, p := range sgaPatterns {
+		rgx := regexp.MustCompile(p)
+		if rgx.MatchString(cmsID) {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *GormGroupRepository) CreateGroup(ctx context.Context, gd GroupData) (Group, error) {
 	if gd.GroupID == "" {
 		err := fmt.Errorf("group_id cannot be blank")
@@ -134,6 +191,18 @@ func (g *GormGroupRepository) CreateGroup(ctx context.Context, gd GroupData) (Gr
 	if xd != "" {
 		if s, err := strconv.Unquote(xd); err == nil {
 			xd = s
+		}
+	}
+
+	skipSGAAuthCheck := fmt.Sprintf("%v", ctx.Value(constants.CtxSGASkipAuthKey))
+	if skipSGAAuthCheck != "true" {
+		requesterSGAKey := fmt.Sprintf("%v", ctx.Value(constants.CtxSGAKey))
+		cmsID, err := parseCMSID(xd)
+		if err != nil {
+			return Group{}, err
+		}
+		if !validCMSIDForSGA(requesterSGAKey, cmsID) {
+			return Group{}, fmt.Errorf("error authorizing requesting system (%+v) to group with xdata %s", requesterSGAKey, gd.XData)
 		}
 	}
 
