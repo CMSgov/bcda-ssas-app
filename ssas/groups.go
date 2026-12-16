@@ -73,7 +73,7 @@ type XData struct {
 func parseCMSID(xData string) (string, error) {
 	var parsed XData
 	if err := json.Unmarshal([]byte(xData), &parsed); err != nil {
-		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; unable to parse xdata", xData)
+		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; unable to parse xdata: %w", xData, err)
 	}
 	if len(parsed.CMSIDs) != 1 {
 		return "", fmt.Errorf("could not get CMS_ID from xdata: %s; number of CMS_IDs not equal to 1", xData)
@@ -196,7 +196,10 @@ func (g *GormGroupRepository) CreateGroup(ctx context.Context, gd GroupData) (Gr
 
 	skipSGAAuthCheck := fmt.Sprintf("%v", ctx.Value(constants.CtxSGASkipAuthKey))
 	if skipSGAAuthCheck != "true" {
-		requesterSGAKey := fmt.Sprintf("%v", ctx.Value(constants.CtxSGAKey))
+		requesterSGAKey, ok := ctx.Value(constants.CtxSGAKey).(string)
+		if !ok || requesterSGAKey == "" {
+			return Group{}, fmt.Errorf("missing SGA key in context")
+		}
 		cmsID, err := parseCMSID(xd)
 		if err != nil {
 			return Group{}, err
@@ -253,6 +256,28 @@ func (g *GormGroupRepository) UpdateGroup(ctx context.Context, id string, gd Gro
 	group, err := g.GetGroupByID(ctx, id)
 	if err != nil {
 		return Group{}, err
+	}
+
+	xd := gd.XData
+	if xd != "" {
+		if s, err := strconv.Unquote(xd); err == nil {
+			xd = s
+		}
+	}
+
+	skipSGAAuthCheck := fmt.Sprintf("%v", ctx.Value(constants.CtxSGASkipAuthKey))
+	if skipSGAAuthCheck != "true" {
+		requesterSGAKey, ok := ctx.Value(constants.CtxSGAKey).(string)
+		if !ok || requesterSGAKey == "" {
+			return Group{}, fmt.Errorf("missing SGA key in context")
+		}
+		cmsID, err := parseCMSID(xd)
+		if err != nil {
+			return Group{}, err
+		}
+		if !validCMSIDForSGA(requesterSGAKey, cmsID) {
+			return Group{}, fmt.Errorf("error authorizing requesting system (%+v) to group with xdata %s", requesterSGAKey, gd.XData)
+		}
 	}
 
 	gd.GroupID = group.Data.GroupID
@@ -355,10 +380,6 @@ func (g *GormGroupRepository) XDataFor(ctx context.Context, system System) (stri
 	return group.XData, nil
 }
 
-type GroupXData struct {
-	CMSIDs []string `json:"cms_ids"`
-}
-
 func GetACOIDFromSystem(ctx context.Context, system System, gr GroupRepository) (string, error) {
 	xdata, err := gr.XDataFor(ctx, system)
 	if err != nil {
@@ -374,14 +395,5 @@ func GetACOIDFromSystem(ctx context.Context, system System, gr GroupRepository) 
 		xdata = u
 	}
 
-	var data GroupXData
-	if err := json.Unmarshal([]byte(xdata), &data); err != nil {
-		return "", err
-	}
-
-	if len(data.CMSIDs) == 0 {
-		return "", fmt.Errorf("no CMS IDs found in group XData")
-	}
-
-	return data.CMSIDs[0], nil
+	return parseCMSID(xdata)
 }

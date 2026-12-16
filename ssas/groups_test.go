@@ -172,7 +172,7 @@ func (s *GroupsTestSuite) TestSGACreateGroup() {
 		{
 			name:          "failure to create group with malformed xdata",
 			sga:           "4i",
-			xData:         `"{\"unrelated_field\":7"`,
+			xData:         `"7"`,
 			expectedError: "unable to parse xdata",
 		},
 	}
@@ -319,6 +319,26 @@ func (s *GroupsTestSuite) TestUpdateGroup() {
 	assert.NotEqual(s.T(), "aNewGroupName", changed.Data.Name)
 	err = CleanDatabase(orig)
 	assert.Nil(s.T(), err)
+}
+
+func (s *GroupsTestSuite) TestUpdateGroupSGAMismatchedCMSID() {
+	gid1 := RandomHexID()
+	groupBytes := []byte(fmt.Sprintf(SampleGroup, gid1, `"{\"cms_ids\":[\"A1234\"]}"`))
+	gd := GroupData{}
+	err := json.Unmarshal(groupBytes, &gd)
+	assert.Nil(s.T(), err)
+	orig := Group{}
+	orig.Data = gd
+	err = s.db.Save(&orig).Error
+	require.Nil(s.T(), err)
+
+	gd.Scopes = []string{"aScope", "anotherScope"}
+	gd.GroupID = RandomHexID()
+	gd.Name = "aNewGroupName"
+
+	_, err = s.r.UpdateGroup(context.WithValue(context.Background(), constants.CtxSGAKey, "4i"), fmt.Sprint(orig.ID), gd)
+
+	assert.Contains(s.T(), err.Error(), "error authorizing requesting system")
 }
 
 func (s *GroupsTestSuite) TestDeleteGroup() {
