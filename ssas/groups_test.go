@@ -331,6 +331,9 @@ func (s *GroupsTestSuite) TestUpdateGroupSGAMismatchedCMSID() {
 	orig.Data = gd
 	err = s.db.Save(&orig).Error
 	require.Nil(s.T(), err)
+	system := System{GID: orig.ID, ClientID: "test-update-group-sga", SGAKey: "4i"}
+	err = s.db.Create(&system).Error
+	require.Nil(s.T(), err)
 
 	gd.Scopes = []string{"aScope", "anotherScope"}
 	gd.GroupID = RandomHexID()
