@@ -17,6 +17,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/CMSgov/bcda-ssas-app/ssas"
+	"github.com/CMSgov/bcda-ssas-app/ssas/constants"
 )
 
 type PublicRouterTestSuite struct {
@@ -43,7 +44,7 @@ func (s *PublicRouterTestSuite) SetupSuite() {
 	assert.Nil(s.T(), err)
 	s.gr = ssas.NewGroupRepository(s.db)
 	s.sr = ssas.NewSystemRepository(s.db)
-	s.group, err = s.gr.CreateGroup(context.Background(), gd)
+	s.group, err = s.gr.CreateGroup(context.WithValue(context.Background(), constants.CtxSGASkipAuthKey, "true"), gd)
 	if err != nil {
 		s.FailNow("unable to create group: " + err.Error())
 	}

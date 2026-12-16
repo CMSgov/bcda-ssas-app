@@ -114,6 +114,95 @@ func (s *GroupsTestSuite) TestCreateGroup() {
 	assert.EqualError(s.T(), err, "group_id cannot be blank")
 }
 
+func (s *GroupsTestSuite) TestSGACreateGroup() {
+	tests := []struct {
+		name          string
+		sga           string
+		xData         string
+		expectedError string
+	}{
+		{
+			name:          "4i successfully creates a group",
+			sga:           "4i",
+			xData:         `"{\"cms_ids\":[\"C1234\"]}"`,
+			expectedError: "",
+		},
+		{
+			name:          "4i fails to create group with mismatched cms_id pattern",
+			sga:           "4i",
+			xData:         `"{\"cms_ids\":[\"A1234\"]}"`,
+			expectedError: "error authorizing requesting system",
+		},
+		{
+			name:          "aco-ms successfully creates a group",
+			sga:           "aco-ms",
+			xData:         `"{\"cms_ids\":[\"A1234\"]}"`,
+			expectedError: "",
+		},
+		{
+			name:          "aco-ms fails to create group with mismatched cms_id pattern",
+			sga:           "aco-ms",
+			xData:         `"{\"cms_ids\":[\"C1234\"]}"`,
+			expectedError: "error authorizing requesting system",
+		},
+		{
+			name:          "ihp successfully creates a group",
+			sga:           "ihp",
+			xData:         `"{\"cms_ids\":[\"GUIDE-1234\"]}"`,
+			expectedError: "",
+		},
+		{
+			name:          "ihp fails to create group with mismatched cms_id pattern",
+			sga:           "ihp",
+			xData:         `"{\"cms_ids\":[\"C1234\"]}"`,
+			expectedError: "error authorizing requesting system",
+		},
+		{
+			name:          "failure to create group with no cms_ids",
+			sga:           "4i",
+			xData:         `"{\"cms_ids\":[]}"`,
+			expectedError: "number of CMS_IDs not equal to 1",
+		},
+		{
+			name:          "failure to create group with multiple cms_ids",
+			sga:           "4i",
+			xData:         `"{\"cms_ids\":[\"C1234\",\"C2345\"]}"`,
+			expectedError: "number of CMS_IDs not equal to 1",
+		},
+		{
+			name:          "failure to create group with malformed xdata",
+			sga:           "4i",
+			xData:         `"7"`,
+			expectedError: "unable to parse xdata",
+		},
+	}
+	for _, tt := range tests {
+		s.T().Run(tt.name, func(t *testing.T) {
+			gid := RandomHexID()
+			gd := GroupData{}
+			err := json.Unmarshal([]byte(fmt.Sprintf(SampleGroup, gid, tt.xData)), &gd)
+			assert.Nil(s.T(), err)
+			context := context.WithValue(context.Background(), constants.CtxSGAKey, tt.sga)
+
+			g, err := s.r.CreateGroup(context, gd)
+			if tt.expectedError != "" {
+				assert.Contains(t, err.Error(), tt.expectedError)
+			} else {
+				assert.Nil(t, err)
+				assert.Equal(s.T(), gid, g.GroupID)
+				assert.Equal(s.T(), gid, g.Data.GroupID)
+				assert.Equal(s.T(), 3, len(g.Data.Users))
+				assert.NotEmpty(s.T(), g.XData)
+				assert.NotEmpty(s.T(), g.Data.XData)
+				assert.Equal(s.T(), g.Data.XData, g.XData)
+
+				err = CleanDatabase(g)
+				assert.Nil(t, err)
+			}
+		})
+	}
+}
+
 func (s *GroupsTestSuite) TestListGroups() {
 	var startingCount int64
 	s.db.Table("groups").Count(&startingCount)
@@ -228,6 +317,31 @@ func (s *GroupsTestSuite) TestUpdateGroup() {
 	assert.Equal(s.T(), []string{"aScope", "anotherScope"}, changed.Data.Scopes)
 	assert.NotEqual(s.T(), "aNewGroupID", changed.Data.GroupID)
 	assert.NotEqual(s.T(), "aNewGroupName", changed.Data.Name)
+	err = CleanDatabase(orig)
+	assert.Nil(s.T(), err)
+}
+
+func (s *GroupsTestSuite) TestUpdateGroupSGAMismatchedCMSID() {
+	gid1 := RandomHexID()
+	groupBytes := []byte(fmt.Sprintf(SampleGroup, gid1, `"{\"cms_ids\":[\"A1234\"]}"`))
+	gd := GroupData{}
+	err := json.Unmarshal(groupBytes, &gd)
+	assert.Nil(s.T(), err)
+	orig := Group{}
+	orig.Data = gd
+	err = s.db.Save(&orig).Error
+	require.Nil(s.T(), err)
+	system := System{GID: orig.ID, ClientID: "test-update-group-sga", SGAKey: "4i"}
+	err = s.db.Create(&system).Error
+	require.Nil(s.T(), err)
+
+	gd.Scopes = []string{"aScope", "anotherScope"}
+	gd.GroupID = RandomHexID()
+	gd.Name = "aNewGroupName"
+
+	_, err = s.r.UpdateGroup(context.WithValue(context.Background(), constants.CtxSGAKey, "4i"), fmt.Sprint(orig.ID), gd)
+
+	assert.Contains(s.T(), err.Error(), "error authorizing requesting system")
 	err = CleanDatabase(orig)
 	assert.Nil(s.T(), err)
 }

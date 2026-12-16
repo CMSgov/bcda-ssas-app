@@ -61,7 +61,7 @@ const SampleGroup string = `{
   "xdata": %s
 }`
 const V2_SYSTEM_ROUTE = "/v2/system/"
-const SampleXdata string = `"{\"cms_ids\":[\"T67890\",\"T54321\"]}"`
+const SampleXdata string = `"{\"cms_ids\":[\"C1234\"]}"`
 
 type MarshalerMock struct {
 	mock.Mock
@@ -94,7 +94,7 @@ func (s *APITestSuite) SetupSuite() {
 	cfg.LoadEnvConfigs()
 	cfg.MaxIPs = 3
 	s.logEntry = MakeTestStructuredLoggerEntry(logrus.Fields{"cms_id": "A9999", "request_id": uuid.NewUUID().String()})
-	s.ctx = context.WithValue(s.T().Context(), constants.CtxSGAKey, "test-sga")
+	s.ctx = context.WithValue(s.T().Context(), constants.CtxSGAKey, "4i")
 	var err error
 	s.db, err = ssas.CreateDB()
 	require.NoError(s.T(), err)
@@ -262,9 +262,9 @@ func (s *APITestSuite) TestListGroups() {
 	gd := ssas.GroupData{}
 	err := json.Unmarshal([]byte(testInput1), &gd)
 	assert.Nil(s.T(), err)
-	g1, err := s.gr.CreateGroup(context.Background(), gd)
+	g1, err := s.gr.CreateGroup(context.WithValue(context.Background(), constants.CtxSGASkipAuthKey, "true"), gd)
 	assert.Nil(s.T(), err)
-	s1 := ssas.System{GID: g1.ID, GroupID: g1.GroupID, ClientID: "test-list-groups-1", SGAKey: "test-sga"}
+	s1 := ssas.System{GID: g1.ID, GroupID: g1.GroupID, ClientID: "test-list-groups-1", SGAKey: "4i"}
 	err = s.db.Create(&s1).Error
 	if err != nil {
 		s.FailNow("Error creating test data", err.Error())
@@ -272,9 +272,9 @@ func (s *APITestSuite) TestListGroups() {
 
 	gd.GroupID = g2ID
 	gd.Name = "another-fake-name"
-	g2, err := s.gr.CreateGroup(context.Background(), gd)
+	g2, err := s.gr.CreateGroup(context.WithValue(context.Background(), constants.CtxSGASkipAuthKey, "true"), gd)
 	assert.Nil(s.T(), err)
-	s2 := ssas.System{GID: g2.ID, GroupID: g2.GroupID, ClientID: "test-list-groups-2", SGAKey: "test-sga"}
+	s2 := ssas.System{GID: g2.ID, GroupID: g2.GroupID, ClientID: "test-list-groups-2", SGAKey: "4i"}
 	err = s.db.Create(&s2).Error
 	if err != nil {
 		s.FailNow("Error creating test data", err.Error())
@@ -367,9 +367,9 @@ func (s *APITestSuite) TestUpdateGroup() {
 	gd := ssas.GroupData{}
 	err := json.Unmarshal([]byte(testInput), &gd)
 	assert.Nil(s.T(), err)
-	g, err := s.gr.CreateGroup(context.Background(), gd)
+	g, err := s.gr.CreateGroup(context.WithValue(context.Background(), constants.CtxSGASkipAuthKey, "true"), gd)
 	assert.Nil(s.T(), err)
-	system := ssas.System{GID: g.ID, GroupID: g.GroupID, ClientID: "test-update-group", SGAKey: "test-sga"}
+	system := ssas.System{GID: g.ID, GroupID: g.GroupID, ClientID: "test-update-group", SGAKey: "4i"}
 	err = s.db.Create(&system).Error
 	if err != nil {
 		s.FailNow(err.Error())
@@ -509,9 +509,9 @@ func (s *APITestSuite) TestDeleteGroup() {
 	gd := ssas.GroupData{}
 	err := json.Unmarshal(groupBytes, &gd)
 	assert.Nil(s.T(), err)
-	g, err := s.gr.CreateGroup(context.Background(), gd)
+	g, err := s.gr.CreateGroup(context.WithValue(context.Background(), constants.CtxSGASkipAuthKey, "true"), gd)
 	assert.Nil(s.T(), err)
-	system := ssas.System{GID: g.ID, GroupID: g.GroupID, ClientID: "test-delete-group", SGAKey: "test-sga"}
+	system := ssas.System{GID: g.ID, GroupID: g.GroupID, ClientID: "test-delete-group", SGAKey: "4i"}
 	err = s.db.Create(&system).Error
 	if err != nil {
 		s.FailNow("Error creating test data", err.Error())
@@ -543,7 +543,7 @@ func (s *APITestSuite) TestCreateSystem() {
 	if err != nil {
 		s.FailNow("Error creating test data", err.Error())
 	}
-	system := ssas.System{GID: group.ID, ClientID: "test-create-system", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-create-system", SGAKey: "4i"}
 	err = s.db.Create(&system).Error
 	if err != nil {
 		s.FailNow("Error creating test data", err.Error())
@@ -757,7 +757,7 @@ func (s *APITestSuite) TestResetCredentials() {
 
 	group := ssas.Group{GroupID: "test-reset-creds-group", XData: string(`{"cms_ids":["A9999"]}`)}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, GroupID: group.GroupID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, GroupID: group.GroupID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 	secret := ssas.Secret{Hash: "test-reset-creds-hash", SystemID: system.ID}
 	s.db.Create(&secret)
@@ -924,7 +924,7 @@ func (s *APITestSuite) TestGetPublicKey() {
 		s.FailNow(err.Error())
 	}
 
-	system := ssas.System{GID: group.ID, ClientID: "api-test-get-public-key-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "api-test-get-public-key-client", SGAKey: "4i"}
 	err = s.db.Create(&system).Error
 	if err != nil {
 		s.FailNow(err.Error())
@@ -976,7 +976,7 @@ func (s *APITestSuite) TestGetPublicKeyRotation() {
 		s.FailNow(err.Error())
 	}
 
-	system := ssas.System{GID: group.ID, ClientID: "api-test-get-public-key-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "api-test-get-public-key-client", SGAKey: "4i"}
 	err = s.db.Create(&system).Error
 	if err != nil {
 		s.FailNow(err.Error())
@@ -1044,7 +1044,7 @@ func (s *APITestSuite) TestDeactivateSystemCredentials() {
 	logHook := test.NewLocal(logger)
 	group := ssas.Group{GroupID: "test-deactivate-creds-group", XData: string(`{"cms_ids":["A9999"]}`)}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, GroupID: "test-deactivate-creds-group", ClientID: "test-deactivate-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, GroupID: "test-deactivate-creds-group", ClientID: "test-deactivate-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 	secret := ssas.Secret{Hash: "test-deactivate-creds-hash", SystemID: system.ID}
 	s.db.Create(&secret)
@@ -1143,7 +1143,7 @@ func (s *APITestSuite) TestJSONError() {
 func (s *APITestSuite) TestGetSystemIPs() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	systemID := strconv.FormatUint(uint64(system.ID), 10)
@@ -1241,7 +1241,7 @@ func (s *APITestSuite) TestGetSystemIPsGetIpsErr() {
 func (s *APITestSuite) TestRegisterSystemIP() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	s.T().Cleanup(func() {
@@ -1338,7 +1338,7 @@ func (s *APITestSuite) TestRegisterSystemIPMarshalErr() {
 func (s *APITestSuite) TestRegisterInvalidIP() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	s.T().Cleanup(func() {
@@ -1363,7 +1363,7 @@ func (s *APITestSuite) TestRegisterInvalidIP() {
 func (s *APITestSuite) TestRegisterMaxSystemIP() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	ip1 := ssas.IP{Address: "2.5.22.81", SystemID: system.ID}
@@ -1397,7 +1397,7 @@ func (s *APITestSuite) TestRegisterMaxSystemIP() {
 func (s *APITestSuite) TestRegisterDuplicateSystemIP() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	ip1 := ssas.IP{Address: "2.5.22.81", SystemID: system.ID}
@@ -1428,7 +1428,7 @@ func (s *APITestSuite) TestRegisterDuplicateSystemIP() {
 func (s *APITestSuite) TestRegisterSystemIPInvalidBody() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	s.T().Cleanup(func() {
@@ -1467,7 +1467,7 @@ func (s *APITestSuite) TestRegisterSystemIPSystemNotFound() {
 func (s *APITestSuite) TestDeleteIP() {
 	group := ssas.Group{GroupID: "test-reset-creds-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-reset-creds-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	ip1 := ssas.IP{Address: "2.5.22.81", SystemID: system.ID}
@@ -1533,7 +1533,7 @@ func (s *APITestSuite) TestDeleteIPSystemNotFound() {
 func (s *APITestSuite) TestDeleteIPIPNotFound() {
 	group := ssas.Group{GroupID: "test-delete-ip-ip-not-found-group"}
 	s.db.Create(&group)
-	system := ssas.System{GID: group.ID, ClientID: "test-delete-ip-ip-not-found-client", SGAKey: "test-sga"}
+	system := ssas.System{GID: group.ID, ClientID: "test-delete-ip-ip-not-found-client", SGAKey: "4i"}
 	s.db.Create(&system)
 
 	s.T().Cleanup(func() {
@@ -1894,7 +1894,7 @@ func (s *APITestSuite) TestGetV2System() {
 func (s *APITestSuite) TestGetV2SystemNoIPs() {
 	logEntry := MakeTestStructuredLoggerEntry(logrus.Fields{"cms_id": "A9999", "request_id": uuid.NewUUID().String()})
 
-	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "test-sga")
+	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "4i")
 	sr := new(ssas.SystemRepositoryMock)
 	gr := ssas.NewGroupRepository(s.db)
 	sr.On("GetSystemByID", mock.Anything, mock.Anything).Return(ssas.System{}, nil)
@@ -1927,7 +1927,7 @@ func (s *APITestSuite) TestGetV2SystemClientToken() {
 
 	logEntry := MakeTestStructuredLoggerEntry(logrus.Fields{"cms_id": "A9999", "request_id": uuid.NewUUID().String()})
 
-	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "test-sga")
+	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "4i")
 	sr := new(ssas.SystemRepositoryMock)
 	sr.On("GetSystemByID", mock.Anything, mock.Anything).Return(ssas.System{}, nil)
 	sr.On("GetIPsData", mock.Anything, mock.Anything).Return([]ssas.IP{}, nil)
@@ -1960,7 +1960,7 @@ func (s *APITestSuite) TestGetV2SystemClientToken() {
 func (s *APITestSuite) TestGetV2SystemEncryptionKeys() {
 	logEntry := MakeTestStructuredLoggerEntry(logrus.Fields{"cms_id": "A9999", "request_id": uuid.NewUUID().String()})
 
-	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "test-sga")
+	ctx := context.WithValue(context.Background(), constants.CtxSGAKey, "4i")
 	sr := new(ssas.SystemRepositoryMock)
 	sr.On("GetSystemByID", mock.Anything, mock.Anything).Return(ssas.System{}, nil)
 	sr.On("GetIPsData", mock.Anything, mock.Anything).Return([]ssas.IP{}, nil)
@@ -2305,7 +2305,7 @@ func TestSGAAdmin_NoAuth(t *testing.T) {
 	cfg.MaxIPs = 3
 
 	ctx := context.Background()
-	ctx = context.WithValue(ctx, constants.CtxSGAKey, "test-sga")
+	ctx = context.WithValue(ctx, constants.CtxSGAKey, "4i")
 
 	gid := ssas.RandomBase64(16)
 	testInput := fmt.Sprintf(SampleGroup, gid, SampleXdata)
