@@ -170,15 +170,19 @@ func patternsForSGA(sgaKey string) []string {
 	}
 }
 
-func validCMSIDForSGA(sgaKey string, cmsID string) bool {
+func validateCMSIDForSGA(sgaKey string, xData string) error {
+	cmsID, err := parseCMSID(xData)
+	if err != nil {
+		return err
+	}
 	sgaPatterns := patternsForSGA(sgaKey)
 	for _, p := range sgaPatterns {
 		rgx := regexp.MustCompile(p)
 		if rgx.MatchString(cmsID) {
-			return true
+			return nil
 		}
 	}
-	return false
+	return fmt.Errorf("error authorizing requesting system (%+v) to group with xdata %s", sgaKey, xData)
 }
 
 func (g *GormGroupRepository) CreateGroup(ctx context.Context, gd GroupData) (Group, error) {
@@ -200,12 +204,8 @@ func (g *GormGroupRepository) CreateGroup(ctx context.Context, gd GroupData) (Gr
 		if !ok || requesterSGAKey == "" {
 			return Group{}, fmt.Errorf("missing SGA key in context")
 		}
-		cmsID, err := parseCMSID(xd)
-		if err != nil {
+		if err := validateCMSIDForSGA(requesterSGAKey, xd); err != nil {
 			return Group{}, err
-		}
-		if !validCMSIDForSGA(requesterSGAKey, cmsID) {
-			return Group{}, fmt.Errorf("error authorizing requesting system (%+v) to group with xdata %s", requesterSGAKey, gd.XData)
 		}
 	}
 
@@ -271,12 +271,8 @@ func (g *GormGroupRepository) UpdateGroup(ctx context.Context, id string, gd Gro
 		if !ok || requesterSGAKey == "" {
 			return Group{}, fmt.Errorf("missing SGA key in context")
 		}
-		cmsID, err := parseCMSID(xd)
-		if err != nil {
+		if err := validateCMSIDForSGA(requesterSGAKey, xd); err != nil {
 			return Group{}, err
-		}
-		if !validCMSIDForSGA(requesterSGAKey, cmsID) {
-			return Group{}, fmt.Errorf("error authorizing requesting system (%+v) to group with xdata %s", requesterSGAKey, gd.XData)
 		}
 	}
 
